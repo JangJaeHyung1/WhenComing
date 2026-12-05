@@ -44,12 +44,13 @@ final class MainFavoriteBusCell: UITableViewCell {
         busNumber: String,
         busType: String,
         arrivalTime: Int?,
-        stationCount: Int?
+        stationCount: Int?,
+        isLoading: Bool
     ) {
         busLabel.text = "\(busNumber)   \(busType)"
 
         guard let arrivalTime, let stationCount else {
-            arrivalLabel.text = "정보 없음"
+            arrivalLabel.text = isLoading ? "조회 중" : "정보 없음"
             arrivalLabel.textColor = .secondaryLabel
             return
         }

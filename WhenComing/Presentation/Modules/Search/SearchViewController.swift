@@ -16,38 +16,18 @@ class SearchViewController: UIViewController {
 
     private var tableView: UITableView!
 
-    // 헤더 컨테이너
-    private let headerView: UIView = {
-        let v = UIView()
-        v.translatesAutoresizingMaskIntoConstraints = false
-        v.isUserInteractionEnabled = true
-        return v
-    }()
-
-    // 뒤로가기 버튼
-    private lazy var backButton: UIButton = {
-        let btn = UIButton(type: .system)
-        var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "chevron.left")
-        config.imagePadding = 4
-        config.baseForegroundColor = .label
-        btn.configuration = config
-        btn.addTarget(self, action: #selector(didTapBack), for: .touchUpInside)
-        return btn
-    }()
-
     private let searchBar: UISearchBar = {
         let sb = UISearchBar()
         sb.placeholder = "역 이름 또는 버스 번호 검색"
         sb.searchBarStyle = .minimal
-        sb.backgroundImage = UIImage()
-        sb.becomeFirstResponder()
-        sb.backgroundColor = .clear
-        sb.searchTextField.layer.borderColor = UIColor.clear.cgColor
-        sb.searchTextField.backgroundColor = .clear
+        sb.searchTextField.backgroundColor = .tertiarySystemFill
+        sb.searchTextField.layer.cornerRadius = 18
         sb.searchTextField.clearButtonMode = .whileEditing
         return sb
     }()
+
+    private var hasFocusedSearchOnEntry = false
+    private var isEditingSearch = false
 
     private let loadingIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .medium)
@@ -81,8 +61,28 @@ class SearchViewController: UIViewController {
         setUp()
     }
 
-    @objc private func didTapBack() {
-        navigationController?.popViewController(animated: true)
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !hasFocusedSearchOnEntry {
+            hasFocusedSearchOnEntry = searchBar.searchTextField.becomeFirstResponder()
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        guard let transitionCoordinator, transitionCoordinator.isInteractive,
+              isEditingSearch else { return }
+
+        transitionCoordinator.animate(alongsideTransition: nil) { [weak self] context in
+            if context.isCancelled {
+                self?.searchBar.searchTextField.becomeFirstResponder()
+            }
+        }
     }
 }
 
@@ -98,7 +98,9 @@ extension SearchViewController {
 
     private func configure() {
         view.backgroundColor = .systemBackground
-        navigationController?.navigationBar.isHidden = true
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.backButtonDisplayMode = .minimal
+        navigationItem.titleView = searchBar
     }
 
     private func setTableView() {
@@ -110,38 +112,14 @@ extension SearchViewController {
     }
 
     private func addViews() {
-        view.addSubview(headerView)
-        headerView.addSubview(backButton)
-        headerView.addSubview(searchBar)
         view.addSubview(tableView)
         view.addSubview(placeholderLbl)
         view.addSubview(loadingIndicator)
     }
 
     private func setConstraints() {
-        headerView.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(56)
-        }
-
-        backButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().inset(12)
-            make.centerY.equalToSuperview()
-            make.width.equalTo(40)
-            make.height.equalTo(32)
-        }
-
-        searchBar.snp.makeConstraints { make in
-            make.leading.equalTo(backButton.snp.trailing)
-            make.trailing.equalToSuperview().inset(12)
-            make.centerY.equalToSuperview()
-            make.height.equalTo(36)
-        }
-
         tableView.snp.makeConstraints { make in
-            make.top.equalTo(headerView.snp.bottom)
-            make.leading.trailing.bottom.equalTo(view.safeAreaLayoutGuide)
+            make.edges.equalTo(view.safeAreaLayoutGuide)
         }
 
         placeholderLbl.snp.makeConstraints { make in
@@ -156,6 +134,21 @@ extension SearchViewController {
 
     private func bind() {
         // MARK: - input
+        searchBar.rx.textDidBeginEditing
+            .bind(onNext: { [weak self] in
+                self?.isEditingSearch = true
+            })
+            .disposed(by: disposeBag)
+
+        searchBar.rx.textDidEndEditing
+            // UIKit can resign the field before viewWillDisappear during a pop.
+            .observe(on: MainScheduler.asyncInstance)
+            .bind(onNext: { [weak self] in
+                guard let self else { return }
+                self.isEditingSearch = self.searchBar.searchTextField.isFirstResponder
+            })
+            .disposed(by: disposeBag)
+
         // 검색어 변경 → 뷰모델로 전달
         searchBar.rx.text.orEmpty
             .debounce(.milliseconds(500), scheduler: MainScheduler.instance)

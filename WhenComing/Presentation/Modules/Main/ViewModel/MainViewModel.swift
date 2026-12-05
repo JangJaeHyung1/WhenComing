@@ -14,6 +14,7 @@ import RxCocoa
 struct MainFavoriteBusRow {
     let favorite: FavoriteBusEntity
     let arrival: SpecificBusArrivalEntity?
+    let isLoading: Bool
 }
 
 struct MainFavoriteBusSection {
@@ -32,6 +33,11 @@ extension Array where Element == MainFavoriteBusSection {
 }
 
 final class MainViewModel {
+    private struct CachedArrival {
+        let arrival: SpecificBusArrivalEntity
+        let receivedAt: Date
+    }
+
     struct Input {
         let isGoToWork: BehaviorRelay<Bool>
         let refreshTrigger: PublishRelay<Void>
@@ -48,11 +54,13 @@ final class MainViewModel {
     let output: Output
 
     private let disposeBag = DisposeBag()
-    private let rowsRelay = BehaviorRelay<[MainFavoriteBusRow]>(value: [])
+    private let visibleFavoritesRelay = BehaviorRelay<(favorites: [FavoriteBusEntity], isLoading: Bool)>(
+        value: ([], false)
+    )
     private let sectionsRelay = BehaviorRelay<[MainFavoriteBusSection]>(value: [])
-    private let elapsedSecondsRelay = BehaviorRelay<Int>(value: 0)
-    private let isLoadingRelay = BehaviorRelay<Bool>(value: false)
+    private let countdownTick = PublishRelay<Void>()
     private let errorRelay = PublishRelay<Error>()
+    private var cachedArrivals: [String: CachedArrival] = [:]
     private var fetchTask: Task<Void, Never>?
 
     private let observeFavoriteBusListUseCase: ObserveFavoriteBusListUseCase
@@ -76,7 +84,7 @@ final class MainViewModel {
 
         self.output = Output(
             sections: sectionsRelay.asDriver(),
-            isLoading: isLoadingRelay.asDriver(),
+            isLoading: visibleFavoritesRelay.asDriver().map { $0.isLoading },
             error: errorRelay.asSignal()
         )
 
@@ -87,10 +95,13 @@ final class MainViewModel {
         let favorites = observeFavoriteBusListUseCase.execute()
 
         Observable
-            .combineLatest(favorites, input.isGoToWork)
+            .combineLatest(favorites, input.isGoToWork.distinctUntilChanged())
             .subscribe(onNext: { [weak self] favorites, isGoToWork in
+                guard let self else { return }
+                let favoriteIds = Set(favorites.map(\.id))
+                self.cachedArrivals = self.cachedArrivals.filter { favoriteIds.contains($0.key) }
                 let filtered = favorites.filter { $0.isGoToWork == isGoToWork }
-                self?.fetchRows(favorites: filtered)
+                self.fetchRows(favorites: filtered)
             })
             .disposed(by: disposeBag)
 
@@ -101,96 +112,74 @@ final class MainViewModel {
             .disposed(by: disposeBag)
 
         Observable
-            .combineLatest(rowsRelay, input.currentLocation, elapsedSecondsRelay)
-            .map { [weak self] rows, currentLocation, elapsedSeconds in
-                self?.makeSections(
+            .combineLatest(visibleFavoritesRelay, input.currentLocation, countdownTick.startWith(()))
+            .map { [weak self] visible, currentLocation, _ in
+                guard let self else { return [] }
+                let now = Date()
+                let rows = visible.favorites.map { favorite in
+                    let cached = self.cachedArrivals[favorite.id]
+                    return MainFavoriteBusRow(
+                        favorite: favorite,
+                        arrival: cached.map { self.adjustedArrival($0, now: now) },
+                        isLoading: visible.isLoading && cached == nil
+                    )
+                }
+                return self.makeSections(
                     rows: rows,
-                    currentLocation: currentLocation,
-                    elapsedSeconds: elapsedSeconds
-                ) ?? []
+                    currentLocation: currentLocation
+                )
             }
             .bind(to: sectionsRelay)
             .disposed(by: disposeBag)
     }
 
-
     private func fetchRows(favorites: [FavoriteBusEntity]) {
         fetchTask?.cancel()
-        let previousRows = Dictionary(
-            uniqueKeysWithValues: rowsRelay.value.map { ($0.favorite.id, $0) }
-        )
-        rowsRelay.accept(
-            favorites.map { favorite in
-                if let previousRow = previousRows[favorite.id] {
-                    return previousRow
-                }
+        fetchTask = nil
+        visibleFavoritesRelay.accept((favorites, !favorites.isEmpty))
+        guard !favorites.isEmpty else { return }
 
-                return MainFavoriteBusRow(
-                    favorite: favorite,
-                    arrival: nil
-                )
-            }
-        )
-
-        fetchTask = Task { [weak self] in
-            guard let self else { return }
-
-            await MainActor.run {
-                self.isLoadingRelay.accept(true)
-            }
-
-            let rows = await withTaskGroup(of: MainFavoriteBusRow.self) { group in
+        fetchTask = Task { @MainActor [weak self, getSpecificBusArrivalUseCase] in
+            let updates = await withTaskGroup(of: (String, CachedArrival?)?.self) { group in
                 for favorite in favorites {
-                    group.addTask { [getSpecificBusArrivalUseCase] in
-                        let arrival = try? await getSpecificBusArrivalUseCase.executeOne(
-                            pageNo: 1,
-                            cityCode: favorite.cityCode,
-                            stationId: favorite.stationId,
-                            routeId: favorite.routeId
-                        )
-
-                        return MainFavoriteBusRow(
-                            favorite: favorite,
-                            arrival: arrival
-                        )
+                    _ = group.addTaskUnlessCancelled {
+                        do {
+                            let arrival = try await getSpecificBusArrivalUseCase.executeOne(
+                                pageNo: 1,
+                                cityCode: favorite.cityCode,
+                                stationId: favorite.stationId,
+                                routeId: favorite.routeId
+                            )
+                            let cached = arrival.map { CachedArrival(arrival: $0, receivedAt: Date()) }
+                            return (favorite.id, cached)
+                        } catch {
+                            return nil
+                        }
                     }
                 }
 
-                var result: [MainFavoriteBusRow] = []
-                for await row in group {
-                    result.append(row)
+                var result: [(String, CachedArrival?)] = []
+                for await update in group {
+                    if let update {
+                        result.append(update)
+                    }
                 }
                 return result
             }
 
-            guard !Task.isCancelled else { return }
-
-            await MainActor.run {
-                let elapsedSeconds = self.elapsedSecondsRelay.value
-                let mergedRows = rows.map { row in
-                    guard row.arrival == nil,
-                          let previousRow = previousRows[row.favorite.id],
-                          previousRow.arrival != nil else {
-                        return row
-                    }
-
-                    return self.adjustedRow(
-                        previousRow,
-                        elapsedSeconds: elapsedSeconds
-                    )
-                }
-
-                self.elapsedSecondsRelay.accept(0)
-                self.rowsRelay.accept(mergedRows)
-                self.isLoadingRelay.accept(false)
+            guard let self, !Task.isCancelled else { return }
+            let visibleFavorites = self.visibleFavoritesRelay.value.favorites
+            let visibleIds = Set(visibleFavorites.map(\.id))
+            for (favoriteId, arrival) in updates where visibleIds.contains(favoriteId) {
+                self.cachedArrivals[favoriteId] = arrival
             }
+            self.visibleFavoritesRelay.accept((visibleFavorites, false))
         }
     }
 
     private func makeSections(
         rows: [MainFavoriteBusRow],
-        currentLocation: CLLocation?,
-        elapsedSeconds: Int
+        currentLocation: CLLocation?
     ) -> [MainFavoriteBusSection] {
         Dictionary(grouping: rows, by: { $0.favorite.stationId })
             .map { stationId, rows in
@@ -200,10 +189,7 @@ final class MainViewModel {
                     longitude: first.longitude
                 )
                 let distance = currentLocation?.distance(from: stationLocation)
-                let adjustedRows = rows.map {
-                    adjustedRow($0, elapsedSeconds: elapsedSeconds)
-                }
-                let sortedRows = adjustedRows.sorted {
+                let sortedRows = rows.sorted {
                     let leftTime = $0.arrival?.arrivalTime ?? Int.max
                     let rightTime = $1.arrival?.arrivalTime ?? Int.max
                     return leftTime == rightTime
@@ -227,13 +213,10 @@ final class MainViewModel {
             }
     }
 
-    private func adjustedRow(
-        _ row: MainFavoriteBusRow,
-        elapsedSeconds: Int
-    ) -> MainFavoriteBusRow {
-        guard let arrival = row.arrival else { return row }
-
-        let adjustedArrival = SpecificBusArrivalEntity(
+    private func adjustedArrival(_ cached: CachedArrival, now: Date) -> SpecificBusArrivalEntity {
+        let arrival = cached.arrival
+        let elapsedSeconds = Int(max(0, now.timeIntervalSince(cached.receivedAt)))
+        return SpecificBusArrivalEntity(
             nodeId: arrival.nodeId,
             nodeName: arrival.nodeName,
             routeId: arrival.routeId,
@@ -241,15 +224,10 @@ final class MainViewModel {
             arrivalTime: max(0, arrival.arrivalTime - elapsedSeconds),
             arrivalAtStationCount: arrival.arrivalAtStationCount
         )
-
-        return MainFavoriteBusRow(
-            favorite: row.favorite,
-            arrival: adjustedArrival
-        )
     }
 
     func advanceArrivalCountdown() {
-        elapsedSecondsRelay.accept(elapsedSecondsRelay.value + 1)
+        countdownTick.accept(())
     }
 
     func reloadFavorites() {
@@ -257,9 +235,9 @@ final class MainViewModel {
     }
 
     func removeFavorite(_ favorite: FavoriteBusEntity) {
-        rowsRelay.accept(
-            rowsRelay.value.filter { $0.favorite.id != favorite.id }
-        )
+        cachedArrivals[favorite.id] = nil
+        let visible = visibleFavoritesRelay.value
+        visibleFavoritesRelay.accept((visible.favorites.filter { $0.id != favorite.id }, visible.isLoading))
         toggleFavoriteBusUseCase.execute(item: favorite)
     }
 

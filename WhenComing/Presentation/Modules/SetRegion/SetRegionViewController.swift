@@ -114,7 +114,6 @@ extension SetRegionViewController {
     }
     
     private func fetch() {
-        loadingIndicator.startAnimating()
         vm.input.fetchCityCodesTrigger.accept(())
     }
     func enableBtn() {
@@ -141,10 +140,11 @@ extension SetRegionViewController {
                     collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
                     enableBtn()
                 }
-                if items.count > 0 {
-                    self.loadingIndicator.stopAnimating()
-                }
             })
+            .disposed(by: disposeBag)
+
+        vm.output.isLoading
+            .drive(loadingIndicator.rx.isAnimating)
             .disposed(by: disposeBag)
         
         vm.output.error.asObservable()

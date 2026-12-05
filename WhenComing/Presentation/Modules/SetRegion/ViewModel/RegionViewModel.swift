@@ -12,7 +12,7 @@ import RxCocoa
 final class RegionViewModel {
     
     private let disposeBag = DisposeBag()
-    private let cityCodesRelay = BehaviorRelay<[BusCityCodeEntity]>(value: [])
+    private let cityCodesRelay = BehaviorRelay<[BusCityCodeEntity]>(value: [.seoul])
     private let isLoadingRelay = BehaviorRelay<Bool>(value: false)
     private let errorRelay = PublishRelay<Error>()
     private let dummyData: [String] = ["서울","부산","대구","대전","울산","제주","마산","전북","서울","부산",
@@ -84,7 +84,9 @@ final class RegionViewModel {
                     do {
                         let cityList = try await self.getCityCodeListUseCase.execute()
                         await MainActor.run {
-                            self.cityCodesRelay.accept(cityList)
+                            self.cityCodesRelay.accept([.seoul] + cityList.filter {
+                                $0.code != BusCityCodeEntity.seoul.code
+                            })
                             self.isLoadingRelay.accept(false)
                         }
                     } catch {

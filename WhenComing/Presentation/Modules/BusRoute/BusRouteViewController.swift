@@ -17,6 +17,7 @@ private final class BusRouteStationCell: UITableViewCell {
         label.textColor = .secondaryLabel
         label.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
         label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
         return label
     }()
 
@@ -46,7 +47,7 @@ private final class BusRouteStationCell: UITableViewCell {
         orderLabel.snp.makeConstraints { make in
             make.leading.equalToSuperview().inset(16)
             make.centerY.equalToSuperview()
-            make.width.equalTo(36)
+            make.width.equalTo(44)
         }
 
         nameLabel.snp.makeConstraints { make in
@@ -105,28 +106,6 @@ final class BusRouteViewController: UIViewController {
             }
     }
 
-    private let headerView = UIView()
-
-    private lazy var backButton: UIButton = {
-        let button = UIButton(type: .system)
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(systemName: "chevron.left")
-        configuration.baseForegroundColor = .label
-        button.configuration = configuration
-        button.addTarget(self, action: #selector(didTapBack), for: .touchUpInside)
-        return button
-    }()
-
-    private let titleLabel: UILabel = {
-        let label = UILabel()
-        label.textAlignment = .center
-        label.textColor = .label
-        label.font = .systemFont(ofSize: 17, weight: .semibold)
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.8
-        return label
-    }()
-
     private let routeSummaryView: UIView = {
         let view = UIView()
         view.backgroundColor = .secondarySystemBackground
@@ -145,7 +124,8 @@ final class BusRouteViewController: UIViewController {
         let label = UILabel()
         label.textColor = .label
         label.font = .systemFont(ofSize: 15, weight: .medium)
-        label.numberOfLines = 2
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
         return label
     }()
 
@@ -156,7 +136,7 @@ final class BusRouteViewController: UIViewController {
         tableView.showsVerticalScrollIndicator = false
         tableView.rowHeight = 56
         tableView.backgroundColor = .systemBackground
-        tableView.separatorInset = UIEdgeInsets(top: 0, left: 64, bottom: 0, right: 20)
+        tableView.separatorInset = UIEdgeInsets(top: 0, left: 72, bottom: 0, right: 20)
         tableView.register(BusRouteStationCell.self, forCellReuseIdentifier: BusRouteStationCell.cellId)
         return tableView
     }()
@@ -185,7 +165,6 @@ final class BusRouteViewController: UIViewController {
         self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
 
-        titleLabel.text = "\(route.routeNo)번 노선"
         routeTypeLabel.text = route.routeType
         routeDirectionLabel.text = "\(route.startNodeName)  →  \(route.endNodeName)"
     }
@@ -199,8 +178,9 @@ final class BusRouteViewController: UIViewController {
         setUp()
     }
 
-    @objc private func didTapBack() {
-        navigationController?.popViewController(animated: true)
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
     @objc private func directionChanged(_ sender: SegmentControlView) {
@@ -220,15 +200,14 @@ private extension BusRouteViewController {
 
     func configure() {
         view.backgroundColor = .systemBackground
-        navigationController?.navigationBar.isHidden = true
+        navigationItem.title = "\(route.routeNo)번 노선"
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.backButtonDisplayMode = .minimal
         tableView.dataSource = self
         tableView.delegate = self
     }
 
     func addViews() {
-        view.addSubview(headerView)
-        headerView.addSubview(backButton)
-        headerView.addSubview(titleLabel)
         view.addSubview(routeSummaryView)
         routeSummaryView.addSubview(routeTypeLabel)
         routeSummaryView.addSubview(routeDirectionLabel)
@@ -239,29 +218,9 @@ private extension BusRouteViewController {
     }
 
     func setConstraints() {
-        headerView.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(56)
-        }
-
-        backButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().inset(12)
-            make.centerY.equalToSuperview()
-            make.width.equalTo(40)
-            make.height.equalTo(32)
-        }
-
-        titleLabel.snp.makeConstraints { make in
-            make.centerY.equalToSuperview()
-            make.leading.equalTo(backButton.snp.trailing).offset(8)
-            make.trailing.equalToSuperview().inset(60)
-        }
-
         routeSummaryView.snp.makeConstraints { make in
-            make.top.equalTo(headerView.snp.bottom).offset(8)
+            make.top.equalTo(view.safeAreaLayoutGuide.snp.top).offset(8)
             make.leading.trailing.equalToSuperview().inset(16)
-            make.height.equalTo(76)
         }
 
         routeTypeLabel.snp.makeConstraints { make in
@@ -271,6 +230,7 @@ private extension BusRouteViewController {
         routeDirectionLabel.snp.makeConstraints { make in
             make.top.equalTo(routeTypeLabel.snp.bottom).offset(7)
             make.leading.trailing.equalToSuperview().inset(14)
+            make.bottom.equalToSuperview().inset(14)
         }
 
         directionSegmentControl.snp.makeConstraints { make in
@@ -381,7 +341,7 @@ private extension BusRouteViewController {
             name: station.nodeNm,
             latitude: station.lat,
             longitude: station.lng,
-            stationNumber: station.nodeNo > 0 ? String(station.nodeNo) : nil
+            stationNumber: station.stationNumber ?? (station.nodeNo > 0 ? String(station.nodeNo) : nil)
         )
         let viewController = BusStationViewController(
             busStation: busStation,

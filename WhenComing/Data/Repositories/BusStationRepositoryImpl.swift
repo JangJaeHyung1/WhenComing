@@ -9,6 +9,7 @@ import Foundation
 
 final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     private let remoteDataSource: BusStationRemoteDataSource
+    private let seoul = SeoulBusService()
 
     init(remoteDataSource: BusStationRemoteDataSource) {
         self.remoteDataSource = remoteDataSource
@@ -19,7 +20,10 @@ final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     }
 
     func fetchStationList(pageNo: Int, cityCode: String, stationName: String) async throws -> [BusStationEntity] {
-        try await remoteDataSource.getStationList(pageNo: pageNo, cityCode: cityCode, stationName: stationName).map { $0.toEntity() }
+        if cityCode == SeoulBusService.cityCode {
+            return try await seoul.stations(named: stationName, page: pageNo)
+        }
+        return try await remoteDataSource.getStationList(pageNo: pageNo, cityCode: cityCode, stationName: stationName).map { $0.toEntity() }
     }
     
     func fetchNearbyStationList(pageNo: Int, latitude: Double, longitude: Double) async throws -> [AroundBusStationEntity] {
@@ -27,7 +31,10 @@ final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     }
     
     func fetchStationThrghBusList(cityCode: String, nodeId: String) async throws -> [StationThrghBusEntity] {
-        try await remoteDataSource.getSttnThrghRouteList(cityCode: cityCode, nodeId: nodeId).map { $0.toEntity() }
+        if cityCode == SeoulBusService.cityCode {
+            return try await seoul.routes(at: nodeId)
+        }
+        return try await remoteDataSource.getSttnThrghRouteList(cityCode: cityCode, nodeId: nodeId).map { $0.toEntity() }
     }
     
 }

@@ -57,7 +57,7 @@ class MainViewController: UIViewController {
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        setNavi()
+        navigationController?.setNavigationBarHidden(false, animated: animated)
         vm.reloadFavorites()
         startAutoRefresh()
     }
@@ -217,9 +217,6 @@ extension MainViewController {
         self.navigationItem.title = "내 출퇴근 버스"
         self.navigationController?.navigationBar.prefersLargeTitles = true
         self.navigationItem.largeTitleDisplayMode = .automatic
-        self.navigationItem.setHidesBackButton(false, animated: true)
-        self.navigationController?.navigationBar.isHidden = false
-        self.navigationController?.isNavigationBarHidden = false
 
         let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
         let gearImage = UIImage(systemName: "gearshape", withConfiguration: config)?.withTintColor(.label, renderingMode: .alwaysOriginal)
@@ -316,7 +313,8 @@ extension MainViewController: UITableViewDelegate, UITableViewDataSource {
             busNumber: row.favorite.routeNo,
             busType: row.favorite.routeType,
             arrivalTime: row.arrival?.arrivalTime,
-            stationCount: row.arrival?.arrivalAtStationCount
+            stationCount: row.arrival?.arrivalAtStationCount,
+            isLoading: row.isLoading
         )
     }
     
@@ -366,11 +364,13 @@ extension MainViewController: CLLocationManagerDelegate {
 
 extension MainViewController {
     func presentSearchViewController() {
+        navigationItem.backButtonDisplayMode = .minimal
         let searchVC = SearchViewController(isGoToWork: segmentControlView.selectedIndex == 0)
         navigationController?.pushViewController(searchVC, animated: true)
     }
     
     func presentSetRegionViewController() {
+        navigationItem.backButtonDisplayMode = .default
         let setRegionVC = SetRegionViewController(skipIfAlreadySelected: false)
         navigationController?.pushViewController(setRegionVC, animated: true)
     }

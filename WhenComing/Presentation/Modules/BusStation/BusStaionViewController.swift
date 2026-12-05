@@ -18,14 +18,6 @@ class BusStationViewController: UIViewController {
     var busStation: BusStationEntity
     private let vm: BusStationViewModel
     private var autoRefreshDisposable: Disposable?
-    // 헤더 컨테이너
-    private let headerView: UIView = {
-        let v = UIView()
-        v.translatesAutoresizingMaskIntoConstraints = false
-        v.isUserInteractionEnabled = true
-        return v
-    }()
-
     private let mapView: MKMapView = {
         let mv = MKMapView()
         mv.isRotateEnabled = false
@@ -68,22 +60,6 @@ class BusStationViewController: UIViewController {
         return button
     }()
 
-    // 뒤로가기 버튼
-    private lazy var backButton: UIButton = {
-        let btn = UIButton(type: .system)
-        var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "chevron.left")
-        config.imagePadding = 4
-        config.baseForegroundColor = .label
-        btn.configuration = config
-        btn.addTarget(self, action: #selector(didTapBack), for: .touchUpInside)
-        return btn
-    }()
-
-    @objc private func didTapBack() {
-        navigationController?.popViewController(animated: true)
-    }
-
     @objc private func didTapRecenter() {
         mapView.setRegion(stationRegion, animated: true)
     }
@@ -99,18 +75,6 @@ class BusStationViewController: UIViewController {
             longitudinalMeters: 350
         )
     }
-
-    private let naviTitleLbl: UILabel = {
-        let lbl = UILabel()
-        lbl.translatesAutoresizingMaskIntoConstraints = false
-        lbl.textAlignment = .center
-        lbl.textColor = .label
-        lbl.font = .systemFont(ofSize: 17, weight: .semibold)
-        lbl.numberOfLines = 1
-        lbl.adjustsFontSizeToFitWidth = true
-        lbl.minimumScaleFactor = 0.8
-        return lbl
-    }()
 
     private let refreshControl = UIRefreshControl()
 
@@ -129,6 +93,7 @@ class BusStationViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
         startAutoRefresh()
     }
 
@@ -142,9 +107,6 @@ class BusStationViewController: UIViewController {
         self.isGoToWork = isGoToWork
         self.busStation = busStation
         self.vm = BusStationDIContainer().makeViewModel(isGoToWork: isGoToWork)
-        naviTitleLbl.text = busStation.name + " 버스역"
-
-
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -159,7 +121,6 @@ extension BusStationViewController {
     private func setUp() {
         configure()
         setTableView()
-        setNavi()
         addViews()
         setConstraints()
         bind()
@@ -187,13 +148,15 @@ extension BusStationViewController {
     }
     private func configure() {
         view.backgroundColor = .systemBackground
+        navigationItem.title = busStation.name + " 버스역"
+        navigationItem.largeTitleDisplayMode = .never
         mapView.delegate = self
         configureMap()
         configureLocation()
     }
 
     private func fetch() {
-        vm.fetchFirstPage(nodeId: busStation.id)
+        vm.fetchFirstPage(station: busStation)
     }
 
     private func bind() {
@@ -241,7 +204,7 @@ extension BusStationViewController {
     }
 
     @objc private func handleRefresh() {
-        vm.refetch(nodeId: busStation.id)
+        vm.refetch(station: busStation)
     }
 
     private func startAutoRefresh() {
@@ -250,7 +213,7 @@ extension BusStationViewController {
             .interval(.seconds(60), scheduler: MainScheduler.instance)
             .subscribe(onNext: { [weak self] _ in
                 guard let self else { return }
-                self.vm.refetch(nodeId: self.busStation.id, showsRefreshControl: false)
+                self.vm.refetch(station: self.busStation, showsRefreshControl: false)
             })
     }
 
@@ -259,15 +222,7 @@ extension BusStationViewController {
         autoRefreshDisposable = nil
     }
 
-    private func setNavi() {
-        navigationController?.navigationBar.isHidden = true
-    }
-
     private func addViews() {
-        view.addSubview(headerView)
-        headerView.addSubview(backButton)
-        headerView.addSubview(naviTitleLbl)
-
         view.addSubview(mapContainerView)
         mapContainerView.addSubview(mapView)
         mapContainerView.addSubview(recenterButton)
@@ -277,28 +232,8 @@ extension BusStationViewController {
     }
 
     private func setConstraints() {
-        headerView.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(56)
-        }
-
-        backButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().inset(12)
-            make.centerY.equalToSuperview()
-            make.width.equalTo(40)
-            make.height.equalTo(32)
-        }
-
-        naviTitleLbl.snp.makeConstraints { make in
-            make.centerY.equalToSuperview()
-            make.leading.equalTo(backButton.snp.trailing).offset(8)
-            make.trailing.equalToSuperview().offset(-60)
-
-        }
-
         mapContainerView.snp.makeConstraints { make in
-            make.top.equalTo(headerView.snp.bottom).offset(12)
+            make.top.equalTo(view.safeAreaLayoutGuide.snp.top).offset(12)
             make.leading.trailing.equalToSuperview().inset(16)
             make.height.equalTo(220)
         }

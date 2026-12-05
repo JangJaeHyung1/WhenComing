@@ -156,19 +156,27 @@ final class BusStationViewModel {
     */
 
 
-    func fetchFirstPage(nodeId: String) {
-        currentStationIdRelay.accept(nodeId)
+    func fetchFirstPage(station: BusStationEntity) {
+        currentStationIdRelay.accept(station.id)
+        let nodeId = stationLookupID(for: station)
         isLoadingRelay.accept(true)
         getStationThrghBusList(nodeId: nodeId)
         getStationArrivalInfo(nodeId: nodeId)
     }
 
-    func refetch(nodeId: String, showsRefreshControl: Bool = true) {
+    func refetch(station: BusStationEntity, showsRefreshControl: Bool = true) {
         if showsRefreshControl {
             isRefetchLoadingRelay.accept(true)
         }
 
-        getStationArrivalInfo(nodeId: nodeId)
+        getStationArrivalInfo(nodeId: stationLookupID(for: station))
+    }
+
+    private func stationLookupID(for station: BusStationEntity) -> String {
+        if cityCode == String(BusCityCodeEntity.seoul.code) {
+            return station.stationNumber ?? ""
+        }
+        return station.id
     }
 
     private func getStationThrghBusList(nodeId: String) {
@@ -199,7 +207,7 @@ final class BusStationViewModel {
             }
             do {
                 let items = try await getBusArrivalInfoUseCase.execute(cityCode: self.cityCode, nodeId: nodeId)
-                guard !items.isEmpty else { return }
+                if items.isEmpty, cityCode != String(BusCityCodeEntity.seoul.code) { return }
 
                 var arrivalDict: [String: BusStationArrivalInfoEntity] = [:]
                 for item in items {

@@ -16,4 +16,6 @@ struct BusRouteInfoEntity {
     let nodeOrd: Int // 노선중에 해당 정류소의 순서
     let routeId: String // 노선 번호
     let upDownCd: Int // 상행 하행 0 or 1
+
+    var stationNumber: String? = nil
 }

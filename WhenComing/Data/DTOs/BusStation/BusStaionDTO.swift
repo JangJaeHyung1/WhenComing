@@ -64,21 +64,30 @@ struct BusStationDTO: Decodable {
     }
     
     init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            gpslati = try container.decode(Double.self, forKey: .gpslati)
-            gpslong = try container.decode(Double.self, forKey: .gpslong)
-            nodeid = try container.decode(String.self, forKey: .nodeid)
-            nodenm = try container.decode(String.self, forKey: .nodenm)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        gpslati = try container.decodeCoordinate(forKey: .gpslati)
+        gpslong = try container.decodeCoordinate(forKey: .gpslong)
+        nodeid = try container.decode(String.self, forKey: .nodeid)
+        nodenm = try container.decode(String.self, forKey: .nodenm)
 
-            // nodeno가 Int 또는 String 또는 nil 값으로 들어옴
-            if let nodenoString = try? container.decode(String.self, forKey: .nodeno) {
-                nodeno = nodenoString
-            } else if let nodenoInt = try? container.decode(Int.self, forKey: .nodeno) {
-                nodeno = String(nodenoInt)
-            } else {
-                nodeno = nil
-            }
+        // nodeno가 Int 또는 String 또는 nil 값으로 들어옴
+        if let nodenoString = try? container.decode(String.self, forKey: .nodeno) {
+            nodeno = nodenoString
+        } else if let nodenoInt = try? container.decode(Int.self, forKey: .nodeno) {
+            nodeno = String(nodenoInt)
+        } else {
+            nodeno = nil
         }
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func decodeCoordinate(forKey key: Key) throws -> Double {
+        if let value = try? decode(String.self, forKey: key), let coordinate = Double(value) {
+            return coordinate
+        }
+        return try decode(Double.self, forKey: key)
+    }
 }
 
 extension BusStationDTO {

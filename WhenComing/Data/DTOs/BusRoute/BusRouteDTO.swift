@@ -76,12 +76,17 @@ struct BusRouteDTO: Decodable {
         routeType = try container.decode(String.self, forKey: .routeType)
         startNodeName = try container.decode(String.self, forKey: .startNodeName)
         endNodeName = try container.decode(String.self, forKey: .endNodeName)
-        startVehicleTime = try container.decodeStringOrInt(forKey: .startVehicleTime)
-        endVehicleTime = try container.decodeStringOrInt(forKey: .endVehicleTime)
+        startVehicleTime = try container.decodeStringOrIntIfPresent(forKey: .startVehicleTime) ?? ""
+        endVehicleTime = try container.decodeStringOrIntIfPresent(forKey: .endVehicleTime) ?? ""
     }
 }
 
 private extension KeyedDecodingContainer {
+    func decodeStringOrIntIfPresent(forKey key: Key) throws -> String? {
+        guard contains(key), try !decodeNil(forKey: key) else { return nil }
+        return try decodeStringOrInt(forKey: key)
+    }
+
     func decodeStringOrInt(forKey key: Key) throws -> String {
         if let stringValue = try? decode(String.self, forKey: key) {
             return stringValue
