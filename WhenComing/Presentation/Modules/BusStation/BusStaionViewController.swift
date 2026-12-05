@@ -84,6 +84,16 @@ class BusStationViewController: UIViewController {
         return v
     }()
 
+    private let routeErrorLabel: UILabel = {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        return label
+    }()
+
     var tableView: UITableView!
 
     override func viewDidLoad() {
@@ -140,6 +150,7 @@ extension BusStationViewController {
 
         tableView.showsHorizontalScrollIndicator = false
         tableView.showsVerticalScrollIndicator = false
+        tableView.alwaysBounceVertical = true
         tableView.register(BusStationTableViewCell.self, forCellReuseIdentifier: BusStationTableViewCell.cellId)
         tableView.refreshControl = refreshControl
         refreshControl.transform = .init(scaleX: 0.75, y: 0.75)
@@ -173,9 +184,22 @@ extension BusStationViewController {
             .distinctUntilChanged()
             .drive(onNext: { [weak self] isLoading in
                 guard let self else { return }
+                if isLoading { self.routeErrorLabel.text = nil }
                 isLoading ? self.loadIndicator.startAnimating() : self.loadIndicator.stopAnimating()
             })
             .disposed(by: self.disposeBag)
+
+        vm.output.error
+            .emit(onNext: { [weak self] error in
+                let message: String
+                if let apiError = error as? APIError, case .requestFailed(let reason) = apiError {
+                    message = reason
+                } else {
+                    message = "버스 노선을 불러오지 못했습니다."
+                }
+                self?.routeErrorLabel.text = message + "\n아래로 당겨 다시 시도하세요."
+            })
+            .disposed(by: disposeBag)
 
         vm.output.busStationList
             .drive(tableView.rx.items(cellIdentifier: BusStationTableViewCell.cellId)) { indexPath, item, cell in
@@ -229,6 +253,7 @@ extension BusStationViewController {
 
         view.addSubview(tableView)
         tableView.addSubview(loadIndicator)
+        tableView.addSubview(routeErrorLabel)
     }
 
     private func setConstraints() {
@@ -256,6 +281,10 @@ extension BusStationViewController {
         loadIndicator.snp.makeConstraints { make in
             make.center.equalToSuperview()
             make.width.height.equalTo(40)
+        }
+        routeErrorLabel.snp.makeConstraints { make in
+            make.centerY.equalTo(tableView.frameLayoutGuide.snp.centerY)
+            make.leading.trailing.equalTo(tableView.frameLayoutGuide).inset(24)
         }
     }
 }

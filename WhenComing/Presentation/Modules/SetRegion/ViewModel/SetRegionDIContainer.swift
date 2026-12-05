@@ -27,7 +27,10 @@ final class SetResgionDIContainer {
     // MARK: - Repository
 
     private lazy var busStationRepository: BusStationRepositoryProtocol = {
-        DefaultBusStationRepository(remoteDataSource: busStationRemoteDataSource)
+        DefaultBusStationRepository(
+            remoteDataSource: busStationRemoteDataSource,
+            seoul: DefaultSeoulBusRemoteDataSource(networkService: networkService)
+        )
     }()
     private lazy var busCityCodeRepository: BusCityCodeRepositoryProtocol = {
         DefaultBusCityCodeRepository(localDataSource: busCityCodeLocalDataSource)

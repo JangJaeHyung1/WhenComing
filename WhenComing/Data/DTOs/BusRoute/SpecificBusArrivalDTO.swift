@@ -26,7 +26,9 @@ struct SpecificBusArrivalDTO: Decodable {
         case routeTp = "routetp"
         case vehicleTp = "vehicletp"
     }
+}
 
+extension SpecificBusArrivalDTO {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         arrPrevStationCnt = try c.decodeIfPresent(Int.self, forKey: .arrPrevStationCnt) ?? 0

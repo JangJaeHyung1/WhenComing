@@ -9,10 +9,11 @@ import Foundation
 
 final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     private let remoteDataSource: BusStationRemoteDataSource
-    private let seoul = SeoulBusService()
+    private let seoul: SeoulBusRemoteDataSource
 
-    init(remoteDataSource: BusStationRemoteDataSource) {
+    init(remoteDataSource: BusStationRemoteDataSource, seoul: SeoulBusRemoteDataSource) {
         self.remoteDataSource = remoteDataSource
+        self.seoul = seoul
     }
 
     func fetchCityCodeList() async throws -> [BusCityCodeEntity] { // dto 말고 entity로 변환해야함
@@ -20,8 +21,8 @@ final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     }
 
     func fetchStationList(pageNo: Int, cityCode: String, stationName: String) async throws -> [BusStationEntity] {
-        if cityCode == SeoulBusService.cityCode {
-            return try await seoul.stations(named: stationName, page: pageNo)
+        if cityCode == String(BusCityCodeEntity.seoul.code) {
+            return try await seoul.stations(named: stationName, page: pageNo).map { $0.toEntity() }
         }
         return try await remoteDataSource.getStationList(pageNo: pageNo, cityCode: cityCode, stationName: stationName).map { $0.toEntity() }
     }
@@ -31,8 +32,8 @@ final class DefaultBusStationRepository: BusStationRepositoryProtocol {
     }
     
     func fetchStationThrghBusList(cityCode: String, nodeId: String) async throws -> [StationThrghBusEntity] {
-        if cityCode == SeoulBusService.cityCode {
-            return try await seoul.routes(at: nodeId)
+        if cityCode == String(BusCityCodeEntity.seoul.code) {
+            return try await seoul.routes(at: nodeId).map { $0.toEntity() }
         }
         return try await remoteDataSource.getSttnThrghRouteList(cityCode: cityCode, nodeId: nodeId).map { $0.toEntity() }
     }

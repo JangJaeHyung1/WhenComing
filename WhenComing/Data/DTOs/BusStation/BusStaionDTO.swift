@@ -62,7 +62,9 @@ struct BusStationDTO: Decodable {
         case nodenm
         case nodeno
     }
-    
+}
+
+extension BusStationDTO {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         gpslati = try container.decodeCoordinate(forKey: .gpslati)

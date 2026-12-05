@@ -42,6 +42,7 @@ struct BusRouteInfoDTO: Decodable {
     let nodeOrd: Int
     let routeId: String
     let upDownCd: Int
+    let stationNumber: String?
 
     private enum CodingKeys: String, CodingKey {
         case gpsLati = "gpslati"
@@ -53,7 +54,9 @@ struct BusRouteInfoDTO: Decodable {
         case routeId = "routeid"
         case upDownCd = "updowncd"
     }
+}
 
+extension BusRouteInfoDTO {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.gpsLati = try c.decodeLossyDouble(forKey: .gpsLati)
@@ -64,6 +67,7 @@ struct BusRouteInfoDTO: Decodable {
         self.nodeOrd = try c.decodeLossyInt(forKey: .nodeOrd)
         self.routeId = try c.decode(String.self, forKey: .routeId)
         self.upDownCd = try c.decodeLossyInt(forKey: .upDownCd)
+        self.stationNumber = nil
     }
 }
 // MARK: - Lossy decoders (숫자가 문자열로 오는 경우까지 방어)
@@ -100,6 +104,7 @@ extension BusRouteInfoDTO {
                                  nodeNo: nodeNo,
                                  nodeOrd: nodeOrd,
                                  routeId: routeId,
-                                 upDownCd: upDownCd)
+                                 upDownCd: upDownCd,
+                                 stationNumber: stationNumber)
     }
 }

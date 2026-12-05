@@ -17,24 +17,16 @@ final class NetworkService: NetworkServiceProtocol {
     private init() {}
     
     func request<T: Decodable>(_ endpoint: APIEndpoint, type: T.Type) async throws -> T {
-        guard let request = endpoint.urlRequest else {
-            throw APIError.urlError
-        }
-        print(request)
+        let request = try endpoint.makeURLRequest()
         let (data, response) = try await URLSession.shared.data(for: request)
         
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
         
-        guard httpResponse.statusCode == 200 else {
-            throw APIError.serverError(httpResponse.statusCode)
-        }
+        try NetworkConfig.validateStatusCode(httpResponse.statusCode, for: endpoint.provider)
         
         do {
-            print("🟠req:\(request) ")
-            print("🟢raw data:")
-            print(String(data: data, encoding: .utf8) ?? "nil")
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
             throw APIError.failToDecode(error.localizedDescription)

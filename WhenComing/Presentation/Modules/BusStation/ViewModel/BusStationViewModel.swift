@@ -159,17 +159,20 @@ final class BusStationViewModel {
     func fetchFirstPage(station: BusStationEntity) {
         currentStationIdRelay.accept(station.id)
         let nodeId = stationLookupID(for: station)
-        isLoadingRelay.accept(true)
         getStationThrghBusList(nodeId: nodeId)
         getStationArrivalInfo(nodeId: nodeId)
     }
 
     func refetch(station: BusStationEntity, showsRefreshControl: Bool = true) {
+        let nodeId = stationLookupID(for: station)
         if showsRefreshControl {
             isRefetchLoadingRelay.accept(true)
+            if busListRelay.value.isEmpty {
+                getStationThrghBusList(nodeId: nodeId)
+            }
         }
 
-        getStationArrivalInfo(nodeId: stationLookupID(for: station))
+        getStationArrivalInfo(nodeId: nodeId)
     }
 
     private func stationLookupID(for station: BusStationEntity) -> String {
@@ -180,7 +183,10 @@ final class BusStationViewModel {
     }
 
     private func getStationThrghBusList(nodeId: String) {
-        Task { [weak self] in
+        guard !isLoadingRelay.value else { return }
+        isLoadingRelay.accept(true)
+
+        Task { @MainActor [weak self] in
             guard let self else { return }
 
             defer {
@@ -188,18 +194,18 @@ final class BusStationViewModel {
             }
             do {
                 let items = try await getStationThrghBusListUseCase.execute(cityCode: self.cityCode, nodeId: nodeId)
-//                print("getStationThrghBusList item:\(items)")
                 self.busListRelay.accept(items)
 
             } catch {
-                print("getStationThrghBusList error: \(error.localizedDescription)")
+                print("getStationThrghBusList error: \(error)")
+                self.errorRelay.accept(error)
             }
         }
     }
 
 
     private func getStationArrivalInfo(nodeId: String) {
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             guard let self else { return }
 
             defer {

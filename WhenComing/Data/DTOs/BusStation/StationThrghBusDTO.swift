@@ -65,7 +65,9 @@ struct StationThrghBusDTO: Decodable {
         case routeType = "routetp"
         case startNodeName = "startnodenm"
     }
+}
 
+extension StationThrghBusDTO {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         endNodeName = try c.decode(String.self, forKey: .endNodeName)

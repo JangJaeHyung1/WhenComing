@@ -16,6 +16,9 @@ final class BusStationDIContainer {
     }()
 
     // MARK: - DataSource
+    private lazy var seoulBusRemoteDataSource: SeoulBusRemoteDataSource = {
+        DefaultSeoulBusRemoteDataSource(networkService: networkService)
+    }()
 
     private lazy var busCityCodeLocalDataSource: BusCityCodeLocalDataSource = {
         DefaultBusCityCodeLocalDataSource()
@@ -43,11 +46,17 @@ final class BusStationDIContainer {
     }()
 
     private lazy var busStationRepository: BusStationRepositoryProtocol = {
-        DefaultBusStationRepository(remoteDataSource: busStationDataSource)
+        DefaultBusStationRepository(
+            remoteDataSource: busStationDataSource,
+            seoul: seoulBusRemoteDataSource
+        )
     }()
 
     private lazy var busArrivalRepository: BusArrivalRepositoryProtocol = {
-        DefaultBusArrivalRepository(remoteDataSource: busArrivalRemoteDataSource)
+        DefaultBusArrivalRepository(
+            remoteDataSource: busArrivalRemoteDataSource,
+            seoul: seoulBusRemoteDataSource
+        )
     }()
 
 

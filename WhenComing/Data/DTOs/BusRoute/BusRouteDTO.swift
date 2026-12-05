@@ -67,7 +67,9 @@ struct BusRouteDTO: Decodable {
         case startVehicleTime = "startvehicletime"
         case endVehicleTime = "endvehicletime"
     }
+}
 
+extension BusRouteDTO {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 

@@ -83,7 +83,9 @@ struct BusStationArrivalInfoDTO: Decodable {
         case routeType = "routetp"
         case vehicleType = "vehicletp"
     }
+}
 
+extension BusStationArrivalInfoDTO {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 

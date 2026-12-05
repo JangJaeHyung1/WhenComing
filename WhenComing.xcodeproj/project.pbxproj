@@ -36,7 +36,7 @@
 		E935F8FB2D6E204F00EC2EC6 /* BusStationEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FA2D6E204F00EC2EC6 /* BusStationEntity.swift */; };
 		E935F8FE2D6E223E00EC2EC6 /* APIEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FD2D6E223E00EC2EC6 /* APIEndpoint.swift */; };
 		E935F9002D6E224C00EC2EC6 /* NetworkService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FF2D6E224C00EC2EC6 /* NetworkService.swift */; };
-		F5AEAD4CE0F0493CA054E603 /* SeoulBusService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E604 /* SeoulBusService.swift */; };
+		F5AEAD4CE0F0493CA054E603 /* SeoulBusRemoteDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */; };
 		E935F9022D6E225600EC2EC6 /* APIError.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9012D6E225600EC2EC6 /* APIError.swift */; };
 		E935F9042D6E226100EC2EC6 /* NetworkConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9032D6E226100EC2EC6 /* NetworkConfig.swift */; };
 		E935F9062D6E22D200EC2EC6 /* APIPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9052D6E22D200EC2EC6 /* APIPath.swift */; };
@@ -91,6 +91,7 @@
 		E9DDB29C2E689B6B00EC7B5F /* BusCityCodeEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DDB29B2E689B6900EC7B5F /* BusCityCodeEntity.swift */; };
 		E9F646852EE72A2900F9FDC5 /* BusStationTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F646842EE72A2900F9FDC5 /* BusStationTableViewCell.swift */; };
 		E9FD03902EC785D9005FF83B /* GetBusRouteListUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9FD038F2EC785D2005FF83B /* GetBusRouteListUseCase.swift */; };
+		F5AEAD4CE0F0493CA054E606 /* SeoulBusResponseDTO.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E605 /* SeoulBusResponseDTO.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -134,7 +135,7 @@
 		E935F8FA2D6E204F00EC2EC6 /* BusStationEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusStationEntity.swift; sourceTree = "<group>"; };
 		E935F8FD2D6E223E00EC2EC6 /* APIEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIEndpoint.swift; sourceTree = "<group>"; };
 		E935F8FF2D6E224C00EC2EC6 /* NetworkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkService.swift; sourceTree = "<group>"; };
-		F5AEAD4CE0F0493CA054E604 /* SeoulBusService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusService.swift; sourceTree = "<group>"; };
+		F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusRemoteDataSource.swift; sourceTree = "<group>"; };
 		E935F9012D6E225600EC2EC6 /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIError.swift; sourceTree = "<group>"; };
 		E935F9032D6E226100EC2EC6 /* NetworkConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkConfig.swift; sourceTree = "<group>"; };
 		E935F9052D6E22D200EC2EC6 /* APIPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIPath.swift; sourceTree = "<group>"; };
@@ -189,6 +190,7 @@
 		E9DDB29B2E689B6900EC7B5F /* BusCityCodeEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusCityCodeEntity.swift; sourceTree = "<group>"; };
 		E9F646842EE72A2900F9FDC5 /* BusStationTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusStationTableViewCell.swift; sourceTree = "<group>"; };
 		E9FD038F2EC785D2005FF83B /* GetBusRouteListUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetBusRouteListUseCase.swift; sourceTree = "<group>"; };
+		F5AEAD4CE0F0493CA054E605 /* SeoulBusResponseDTO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusResponseDTO.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -370,6 +372,7 @@
 			children = (
 				E91AD4882E7866B100353FED /* BusStation */,
 				E91AD48A2E7866C000353FED /* BusRoute */,
+				F5AEAD4CE0F0493CA054E605 /* SeoulBusResponseDTO.swift */,
 			);
 			path = DTOs;
 			sourceTree = "<group>";
@@ -377,6 +380,7 @@
 		E91EDD6E2D4675E90041104B /* DataSource */ = {
 			isa = PBXGroup;
 			children = (
+				F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */,
 				E9D2C0312EF4594800A13468 /* FavoriteBusLocalDataSource.swift */,
 				E9DC2A932EAE299900BF138B /* BusCityCodeLocalDataSource.swift */,
 				E99BA3D22DD2587200963ACF /* BusStationRemoteDataSource.swift */,
@@ -420,7 +424,6 @@
 			children = (
 				E935F9032D6E226100EC2EC6 /* NetworkConfig.swift */,
 				E935F8FF2D6E224C00EC2EC6 /* NetworkService.swift */,
-				F5AEAD4CE0F0493CA054E604 /* SeoulBusService.swift */,
 				E935F9052D6E22D200EC2EC6 /* APIPath.swift */,
 				E935F8FD2D6E223E00EC2EC6 /* APIEndpoint.swift */,
 				E935F9012D6E225600EC2EC6 /* APIError.swift */,
@@ -720,7 +723,8 @@
 				E926810E2EBF1C67009430D4 /* BusRouteDTO.swift in Sources */,
 				E9DDB29C2E689B6B00EC7B5F /* BusCityCodeEntity.swift in Sources */,
 				E935F9002D6E224C00EC2EC6 /* NetworkService.swift in Sources */,
-				F5AEAD4CE0F0493CA054E603 /* SeoulBusService.swift in Sources */,
+				F5AEAD4CE0F0493CA054E603 /* SeoulBusRemoteDataSource.swift in Sources */,
+				F5AEAD4CE0F0493CA054E606 /* SeoulBusResponseDTO.swift in Sources */,
 				E93CC4A32EAF91E000741B09 /* SegmentControlView.swift in Sources */,
 				E91AD4842E7862A900353FED /* BusRouteRepositoryProtocol.swift in Sources */,
 				E9FD03902EC785D9005FF83B /* GetBusRouteListUseCase.swift in Sources */,

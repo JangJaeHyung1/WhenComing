@@ -19,7 +19,10 @@ final class BusRouteDIContainer {
     }()
 
     private lazy var busRouteRepository: BusRouteRepositoryProtocol = {
-        DefaultBusRouteRepository(remoteDataSource: busRouteRemoteDataSource)
+        DefaultBusRouteRepository(
+            remoteDataSource: busRouteRemoteDataSource,
+            seoul: DefaultSeoulBusRemoteDataSource(networkService: networkService)
+        )
     }()
 
     private lazy var busCityCodeRepository: BusCityCodeRepositoryProtocol = {

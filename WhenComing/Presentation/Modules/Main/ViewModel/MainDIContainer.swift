@@ -33,7 +33,10 @@ final class MainDIContainer {
 
 
     private lazy var busArrivalRepository: BusArrivalRepositoryProtocol = {
-        DefaultBusArrivalRepository(remoteDataSource: busArrivalRemoteDataSource)
+        DefaultBusArrivalRepository(
+            remoteDataSource: busArrivalRemoteDataSource,
+            seoul: DefaultSeoulBusRemoteDataSource(networkService: networkService)
+        )
     }()
 
     // MARK: - UseCases
