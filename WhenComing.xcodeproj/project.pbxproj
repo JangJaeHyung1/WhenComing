@@ -36,7 +36,6 @@
 		E935F8FB2D6E204F00EC2EC6 /* BusStationEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FA2D6E204F00EC2EC6 /* BusStationEntity.swift */; };
 		E935F8FE2D6E223E00EC2EC6 /* APIEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FD2D6E223E00EC2EC6 /* APIEndpoint.swift */; };
 		E935F9002D6E224C00EC2EC6 /* NetworkService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F8FF2D6E224C00EC2EC6 /* NetworkService.swift */; };
-		F5AEAD4CE0F0493CA054E603 /* SeoulBusRemoteDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */; };
 		E935F9022D6E225600EC2EC6 /* APIError.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9012D6E225600EC2EC6 /* APIError.swift */; };
 		E935F9042D6E226100EC2EC6 /* NetworkConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9032D6E226100EC2EC6 /* NetworkConfig.swift */; };
 		E935F9062D6E22D200EC2EC6 /* APIPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = E935F9052D6E22D200EC2EC6 /* APIPath.swift */; };
@@ -91,6 +90,7 @@
 		E9DDB29C2E689B6B00EC7B5F /* BusCityCodeEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DDB29B2E689B6900EC7B5F /* BusCityCodeEntity.swift */; };
 		E9F646852EE72A2900F9FDC5 /* BusStationTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F646842EE72A2900F9FDC5 /* BusStationTableViewCell.swift */; };
 		E9FD03902EC785D9005FF83B /* GetBusRouteListUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9FD038F2EC785D2005FF83B /* GetBusRouteListUseCase.swift */; };
+		F5AEAD4CE0F0493CA054E603 /* SeoulBusRemoteDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */; };
 		F5AEAD4CE0F0493CA054E606 /* SeoulBusResponseDTO.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEAD4CE0F0493CA054E605 /* SeoulBusResponseDTO.swift */; };
 /* End PBXBuildFile section */
 
@@ -135,7 +135,6 @@
 		E935F8FA2D6E204F00EC2EC6 /* BusStationEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusStationEntity.swift; sourceTree = "<group>"; };
 		E935F8FD2D6E223E00EC2EC6 /* APIEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIEndpoint.swift; sourceTree = "<group>"; };
 		E935F8FF2D6E224C00EC2EC6 /* NetworkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkService.swift; sourceTree = "<group>"; };
-		F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusRemoteDataSource.swift; sourceTree = "<group>"; };
 		E935F9012D6E225600EC2EC6 /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIError.swift; sourceTree = "<group>"; };
 		E935F9032D6E226100EC2EC6 /* NetworkConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkConfig.swift; sourceTree = "<group>"; };
 		E935F9052D6E22D200EC2EC6 /* APIPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIPath.swift; sourceTree = "<group>"; };
@@ -190,6 +189,7 @@
 		E9DDB29B2E689B6900EC7B5F /* BusCityCodeEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusCityCodeEntity.swift; sourceTree = "<group>"; };
 		E9F646842EE72A2900F9FDC5 /* BusStationTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusStationTableViewCell.swift; sourceTree = "<group>"; };
 		E9FD038F2EC785D2005FF83B /* GetBusRouteListUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetBusRouteListUseCase.swift; sourceTree = "<group>"; };
+		F5AEAD4CE0F0493CA054E604 /* SeoulBusRemoteDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusRemoteDataSource.swift; sourceTree = "<group>"; };
 		F5AEAD4CE0F0493CA054E605 /* SeoulBusResponseDTO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeoulBusResponseDTO.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -946,12 +946,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 260813;
+				CURRENT_PROJECT_VERSION = 26120601;
 				DEVELOPMENT_TEAM = 8Y6GZNH939;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WhenComing/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "언제오지";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -962,7 +962,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gasoon2.WhenComing;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -982,12 +982,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 260813;
+				CURRENT_PROJECT_VERSION = 26120601;
 				DEVELOPMENT_TEAM = 8Y6GZNH939;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WhenComing/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "언제오지";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -998,7 +998,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gasoon2.WhenComing;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

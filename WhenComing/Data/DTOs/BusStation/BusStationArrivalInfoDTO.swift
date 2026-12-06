@@ -43,14 +43,17 @@ struct BusStationArrivalInfoBody: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        let itemsContainer = try container.nestedContainer(keyedBy: ItemsCodingKeys.self, forKey: .items)
-
-        if let array = try? itemsContainer.decode([BusStationArrivalInfoDTO].self, forKey: .item) {
-            self.items = array
-        } else if let single = try? itemsContainer.decode(BusStationArrivalInfoDTO.self, forKey: .item) {
-            self.items = [single]
-        } else {
+        if (try? container.decode(String.self, forKey: .items)) == "" {
             self.items = []
+        } else {
+            let itemsContainer = try container.nestedContainer(keyedBy: ItemsCodingKeys.self, forKey: .items)
+            if let array = try? itemsContainer.decode([BusStationArrivalInfoDTO].self, forKey: .item) {
+                self.items = array
+            } else if let single = try? itemsContainer.decode(BusStationArrivalInfoDTO.self, forKey: .item) {
+                self.items = [single]
+            } else {
+                self.items = []
+            }
         }
 
         numOfRows = try container.decode(Int.self, forKey: .numOfRows)

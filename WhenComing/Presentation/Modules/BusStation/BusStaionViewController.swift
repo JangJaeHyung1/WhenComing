@@ -113,10 +113,10 @@ class BusStationViewController: UIViewController {
     }
 
     var isGoToWork: Bool
-    init(busStation: BusStationEntity, isGoToWork: Bool) {
+    init(busStation: BusStationEntity, isGoToWork: Bool, cityCode: String? = nil) {
         self.isGoToWork = isGoToWork
         self.busStation = busStation
-        self.vm = BusStationDIContainer().makeViewModel(isGoToWork: isGoToWork)
+        self.vm = BusStationDIContainer().makeViewModel(isGoToWork: isGoToWork, cityCode: cityCode)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -207,8 +207,8 @@ extension BusStationViewController {
                     cell.selectionStyle = .none
                     cell.configure(busNumber: item.bus.routeNo,
                                    busType: item.bus.routeType,
-                                   busTime: item.arrival?.remainSeconds,
-                                   busStationAgo: item.arrival?.remainStationCount)
+                                   busTime: item.arrival?.seconds,
+                                   busStationAgo: item.arrival?.remainingStops)
 
                     cell.setFavorite(item.isFavorite)
 

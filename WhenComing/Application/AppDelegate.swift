@@ -7,6 +7,17 @@
 
 import UIKit
 
+enum AppDependencies {
+    static let favoriteBuses: FavoriteBusRepositoryProtocol = DefaultFavoriteBusRepository(
+        localDataSource: DefaultFavoriteBusLocalDataSource()
+    )
+    static let busArrivalRepository: BusArrivalRepositoryProtocol = DefaultBusArrivalRepository(
+        remoteDataSource: DefaultBusArrivalRemoteDataSource(networkService: NetworkService.shared),
+        seoul: DefaultSeoulBusRemoteDataSource(networkService: NetworkService.shared)
+    )
+    static let stationArrivals: GetBusArrivalInfoUseCase = DefaultGetBusArrivalInfoUseCase(repository: busArrivalRepository)
+}
+
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 

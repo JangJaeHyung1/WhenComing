@@ -41,14 +41,47 @@ final class BusRouteDIContainer {
         route: BusRouteEntity,
         isGoToWork: Bool
     ) -> BusRouteViewController {
+        makeViewController(
+            route: route,
+            isGoToWork: isGoToWork,
+            cityCode: String(makeLoadSavedCityCodeUseCase().load() ?? 0)
+        )
+    }
+
+    func makeViewController(favorite: FavoriteBusEntity) -> BusRouteViewController {
+        let route = BusRouteEntity(
+            routeId: favorite.routeId,
+            routeNo: favorite.routeNo,
+            routeType: favorite.routeType,
+            startNodeName: "",
+            endNodeName: "",
+            startVehicleTime: "",
+            endVehicleTime: ""
+        )
+        return makeViewController(
+            route: route,
+            isGoToWork: favorite.isGoToWork,
+            cityCode: favorite.cityCode,
+            getBusRouteListUseCase: DefaultGetBusRouteListUseCase(repository: busRouteRepository)
+        )
+    }
+
+    private func makeViewController(
+        route: BusRouteEntity,
+        isGoToWork: Bool,
+        cityCode: String,
+        getBusRouteListUseCase: GetBusRouteListUseCase? = nil
+    ) -> BusRouteViewController {
         let viewModel = BusRouteViewModel(
             route: route,
-            loadSavedCityCodeUseCase: makeLoadSavedCityCodeUseCase(),
-            getBusRouteInfoListUseCase: makeGetBusRouteInfoListUseCase()
+            cityCode: cityCode,
+            getBusRouteInfoListUseCase: makeGetBusRouteInfoListUseCase(),
+            getBusRouteListUseCase: getBusRouteListUseCase
         )
         return BusRouteViewController(
             route: route,
             isGoToWork: isGoToWork,
+            cityCode: cityCode,
             viewModel: viewModel
         )
     }

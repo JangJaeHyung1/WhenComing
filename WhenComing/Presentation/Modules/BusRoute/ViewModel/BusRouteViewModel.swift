@@ -10,6 +10,7 @@ import RxCocoa
 final class BusRouteViewModel {
     struct Output {
         let stations: Driver<[BusRouteInfoEntity]>
+        let route: Driver<BusRouteEntity>
         let isLoading: Driver<Bool>
         let error: Signal<Error>
     }
@@ -21,25 +22,42 @@ final class BusRouteViewModel {
     private let errorRelay = PublishRelay<Error>()
 
     private let route: BusRouteEntity
+    private let routeRelay: BehaviorRelay<BusRouteEntity>
     private let cityCode: String
     private let getBusRouteInfoListUseCase: GetBusRouteInfoListUseCase
+    private let getBusRouteListUseCase: GetBusRouteListUseCase?
     private var fetchTask: Task<Void, Never>?
+    private var summaryTask: Task<Void, Never>?
     private let pageSize = 20
 
     init(
         route: BusRouteEntity,
-        loadSavedCityCodeUseCase: LoadSavedCityCodeUseCase,
-        getBusRouteInfoListUseCase: GetBusRouteInfoListUseCase
+        cityCode: String,
+        getBusRouteInfoListUseCase: GetBusRouteInfoListUseCase,
+        getBusRouteListUseCase: GetBusRouteListUseCase?
     ) {
         self.route = route
-        self.cityCode = String(loadSavedCityCodeUseCase.load() ?? 0)
+        self.routeRelay = BehaviorRelay(value: route)
+        self.cityCode = cityCode
         self.getBusRouteInfoListUseCase = getBusRouteInfoListUseCase
+        self.getBusRouteListUseCase = getBusRouteListUseCase
 
         self.output = Output(
             stations: stationsRelay.asDriver(),
+            route: routeRelay.asDriver(),
             isLoading: isLoadingRelay.asDriver(),
             error: errorRelay.asSignal()
         )
+    }
+
+    func fetchRouteSummary() {
+        guard let getBusRouteListUseCase else { return }
+        summaryTask?.cancel()
+        summaryTask = Task { @MainActor [weak self, route, cityCode] in
+            let matches = try? await getBusRouteListUseCase.execute(cityCode: cityCode, routeNo: route.routeNo)
+            guard !Task.isCancelled, let match = matches?.first(where: { $0.routeId == route.routeId }) else { return }
+            self?.routeRelay.accept(match)
+        }
     }
 
     func fetchAllStations() {
@@ -109,5 +127,6 @@ final class BusRouteViewModel {
 
     deinit {
         fetchTask?.cancel()
+        summaryTask?.cancel()
     }
 }

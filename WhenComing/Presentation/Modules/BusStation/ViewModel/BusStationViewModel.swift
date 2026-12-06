@@ -11,7 +11,6 @@ import RxSwift
 import RxCocoa
 
 final class BusStationViewModel {
-
     // TODO: 네트워크 상황에 따른 view 상태값 개선
 //    enum ViewState { idle, loading, loadingMore, empty, error(String) }
 //    단일 상태로 합쳐면 유지보수
@@ -21,19 +20,18 @@ final class BusStationViewModel {
 
     private let disposeBag = DisposeBag()
     private let busListRelay = BehaviorRelay<[StationThrghBusEntity]>(value: [])
-    private let arrivalDictRelay = BehaviorRelay<[String: BusStationArrivalInfoEntity]>(value: [:])
+    private let arrivalsRelay = BehaviorRelay<BusStationArrivalSnapshot?>(value: nil)
     private let isLoadingRelay = BehaviorRelay<Bool>(value: false)
     private let isRefetchLoadingRelay = BehaviorRelay<Bool>(value: false)
     private let errorRelay = PublishRelay<Error>()
-    private var cityCode: String
+    private let cityCode: String
     private let isGoToWork: Bool
-    // 0이면 멈춤, 1부터 카운트 시작
-    private let remainingTimeRelay = BehaviorRelay<Int>(value: 0)
-    private var remainingTimeTimer: Disposable?
+    private var resolvedStationNumber: String?
+    private var refreshTask: Task<Void, Never>?
 
     struct StationBusRow {
         let bus: StationThrghBusEntity
-        let arrival: BusStationArrivalInfoEntity?
+        let arrival: BusArrivalEstimate?
         let isFavorite: Bool
     }
 
@@ -52,8 +50,8 @@ final class BusStationViewModel {
     let output: Output
 
     // MARK: - Dependencies
-    private let loadSaveCityCodeUseCase: LoadSavedCityCodeUseCase
     private let getNearbyStationListUseCase: GetNearbyStationListUseCase
+    private let searchStationByNameUseCase: SearchStationByNameUseCase
     private let getStationThrghBusListUseCase: GetStationThrghBusListUseCase
     private let getBusArrivalInfoUseCase: GetBusArrivalInfoUseCase
 
@@ -66,48 +64,39 @@ final class BusStationViewModel {
     // MARK: - Init
     init(
         isGoToWork: Bool,
-        loadSaveCityCodeUseCase: LoadSavedCityCodeUseCase,
+        cityCode: String,
         getNearbyStationListUseCase: GetNearbyStationListUseCase,
+        searchStationByNameUseCase: SearchStationByNameUseCase,
         getStationThrghBusListUseCase: GetStationThrghBusListUseCase,
         getBusArrivalInfoUseCase: GetBusArrivalInfoUseCase,
         toggleFavoriteBusUseCase: ToggleFavoriteBusUseCase,
         observeFavoriteBusIdSetUseCase: ObserveFavoriteBusIdSetUseCase,
     ) {
         self.isGoToWork = isGoToWork
-        self.loadSaveCityCodeUseCase = loadSaveCityCodeUseCase
+        self.cityCode = cityCode
         self.getNearbyStationListUseCase = getNearbyStationListUseCase
+        self.searchStationByNameUseCase = searchStationByNameUseCase
         self.getStationThrghBusListUseCase = getStationThrghBusListUseCase
         self.getBusArrivalInfoUseCase = getBusArrivalInfoUseCase
 
         self.toggleFavoriteBusUseCase = toggleFavoriteBusUseCase
         self.observeFavoriteBusIdSetUseCase = observeFavoriteBusIdSetUseCase
 
-        self.cityCode = String(loadSaveCityCodeUseCase.load() ?? 0)
-
-
         self.input = Input()
 
-        let rows: Driver<[StationBusRow]> =
-        Observable.combineLatest(busListRelay, arrivalDictRelay, favoriteIdsRelay, remainingTimeRelay, currentStationIdRelay)
-            .map { [cityCode, isGoToWork] buses, dict, favoriteIds, remainingTime, stationId in
-                    // remainingTime: 0이면 멈춤, 1부터 카운트 시작 → elapsed는 (remainingTime)
-                    let elapsed = max(0, remainingTime)
-
-                    return buses.map { bus in
-                        let favoriteId = "\(isGoToWork)|\(cityCode)|\(stationId)|\(bus.routeId)"
-                        let isFavorite = favoriteIds.contains(favoriteId)
-
-                        if let arrival = dict[bus.routeId] {
-                            var adjustedArrival = arrival
-                            let base = adjustedArrival.remainSeconds
-                            adjustedArrival.remainSeconds = max(0, base - elapsed)
-                            return StationBusRow(bus: bus, arrival: adjustedArrival, isFavorite: isFavorite)
-                        } else {
-                            return StationBusRow(bus: bus, arrival: nil, isFavorite: isFavorite)
-                        }
-                    }
+        let countdown = Observable<Int>.interval(.seconds(1), scheduler: MainScheduler.instance).startWith(0)
+        let rows: Driver<[StationBusRow]> = Observable.combineLatest(
+            busListRelay, arrivalsRelay, favoriteIdsRelay, countdown, currentStationIdRelay
+        )
+            .map { buses, snapshot, favoriteIds, _, stationId in
+                let now = Date()
+                return buses.map { bus in
+                    let favoriteId = "\(isGoToWork)|\(cityCode)|\(stationId)|\(bus.routeId)"
+                    let arrival = snapshot?.arrival(for: bus.routeId, at: now)
+                    return StationBusRow(bus: bus, arrival: arrival, isFavorite: favoriteIds.contains(favoriteId))
                 }
-                .asDriver(onErrorJustReturn: [])
+            }
+            .asDriver(onErrorJustReturn: [])
 
 
         // MARK: - transform
@@ -116,29 +105,11 @@ final class BusStationViewModel {
             isRefetchLoading: isRefetchLoadingRelay.asDriver(),
             isLoading: isLoadingRelay.asDriver(),
             error: errorRelay.asSignal(),
-            busStationList: rows.asDriver()
+            busStationList: rows
         )
 
         bind()
     }
-
-    private func startRemainingTimeTimerIfNeeded() {
-        // 이미 돌고 있으면 중복 생성 방지
-        if remainingTimeTimer != nil { return }
-
-        remainingTimeTimer = Observable<Int>
-            .interval(.seconds(1), scheduler: MainScheduler.instance)
-            .withLatestFrom(remainingTimeRelay)
-            .filter { $0 > 0 }      // 0이면 멈춘 상태
-            .map { $0 + 1 }         // 1초마다 +1
-            .subscribe(onNext: { [weak self] newValue in
-                self?.remainingTimeRelay.accept(newValue)
-            })
-
-        remainingTimeTimer?
-            .disposed(by: disposeBag)
-    }
-
 
     private func bind() {
 
@@ -158,28 +129,68 @@ final class BusStationViewModel {
 
     func fetchFirstPage(station: BusStationEntity) {
         currentStationIdRelay.accept(station.id)
-        let nodeId = stationLookupID(for: station)
-        getStationThrghBusList(nodeId: nodeId)
-        getStationArrivalInfo(nodeId: nodeId)
+        fetch(station: station, loadsRoutes: true, forceRefresh: false)
     }
 
     func refetch(station: BusStationEntity, showsRefreshControl: Bool = true) {
-        let nodeId = stationLookupID(for: station)
         if showsRefreshControl {
             isRefetchLoadingRelay.accept(true)
-            if busListRelay.value.isEmpty {
-                getStationThrghBusList(nodeId: nodeId)
-            }
         }
-
-        getStationArrivalInfo(nodeId: nodeId)
+        fetch(station: station, loadsRoutes: showsRefreshControl && busListRelay.value.isEmpty, forceRefresh: true)
     }
 
-    private func stationLookupID(for station: BusStationEntity) -> String {
-        if cityCode == String(BusCityCodeEntity.seoul.code) {
-            return station.stationNumber ?? ""
+    private func fetch(station: BusStationEntity, loadsRoutes: Bool, forceRefresh: Bool) {
+        refreshTask?.cancel()
+        refreshTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                if !Task.isCancelled { self.isRefetchLoadingRelay.accept(false) }
+            }
+
+            let nodeId: String
+            do {
+                nodeId = try await self.stationLookupID(for: station)
+                try Task.checkCancellation()
+            } catch {
+                if !Task.isCancelled { self.errorRelay.accept(error) }
+                return
+            }
+
+            if loadsRoutes { self.getStationThrghBusList(nodeId: nodeId) }
+
+            do {
+                let snapshot = try await self.getBusArrivalInfoUseCase.execute(
+                    cityCode: self.cityCode, nodeId: nodeId, forceRefresh: forceRefresh
+                )
+                try Task.checkCancellation()
+                self.arrivalsRelay.accept(snapshot)
+            } catch {
+                if !Task.isCancelled { print("getStationArrivalInfo error: \(error)") }
+            }
         }
-        return station.id
+    }
+
+    @MainActor
+    private func stationLookupID(for station: BusStationEntity) async throws -> String {
+        guard cityCode == String(BusCityCodeEntity.seoul.code) else { return station.id }
+        if let number = station.stationNumber, !number.isEmpty { return number }
+        if let resolvedStationNumber { return resolvedStationNumber }
+
+        // Favorites saved before the ARS number was persisted still have the internal ID.
+        var pageNo = 1
+        while true {
+            try Task.checkCancellation()
+            let matches = try await searchStationByNameUseCase.execute(
+                pageNo: pageNo, cityCode: cityCode, stationName: station.name
+            )
+            if let number = matches.first(where: { $0.id == station.id })?.stationNumber, !number.isEmpty {
+                resolvedStationNumber = number
+                return number
+            }
+            if matches.isEmpty { break }
+            pageNo += 1
+        }
+        throw APIError.requestFailed("이 정류장의 ARS 번호를 확인할 수 없습니다.")
     }
 
     private func getStationThrghBusList(nodeId: String) {
@@ -204,34 +215,6 @@ final class BusStationViewModel {
     }
 
 
-    private func getStationArrivalInfo(nodeId: String) {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-
-            defer {
-                self.isRefetchLoadingRelay.accept(false)
-            }
-            do {
-                let items = try await getBusArrivalInfoUseCase.execute(cityCode: self.cityCode, nodeId: nodeId)
-                if items.isEmpty, cityCode != String(BusCityCodeEntity.seoul.code) { return }
-
-                var arrivalDict: [String: BusStationArrivalInfoEntity] = [:]
-                for item in items {
-                    arrivalDict[item.routeId] = item
-                }
-                self.arrivalDictRelay.accept(arrivalDict)
-
-                // 결과를 보낼 때 remainingTime을 1로 시작하고, 1초마다 증가
-                self.remainingTimeRelay.accept(1)
-                self.startRemainingTimeTimerIfNeeded()
-
-                print("getStationArrivalInfo item:\(items)")
-            } catch {
-                print("getStationArrivalInfo error: \(error)")
-            }
-        }
-    }
-
     func toggleFavorite(
         bus: StationThrghBusEntity,
         station: BusStationEntity
@@ -245,7 +228,8 @@ final class BusStationViewModel {
             routeNo: bus.routeNo,
             routeType: bus.routeType,
             latitude: station.latitude,
-            longitude: station.longitude
+            longitude: station.longitude,
+            stationNumber: station.stationNumber ?? resolvedStationNumber
         )
 
         toggleFavoriteBusUseCase.execute(item: item)

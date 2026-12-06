@@ -78,6 +78,7 @@ final class BusRouteViewController: UIViewController {
     private let locationManager = CLLocationManager()
     private let route: BusRouteEntity
     private let isGoToWork: Bool
+    private let cityCode: String
     private let viewModel: BusRouteViewModel
 
     private var allStations: [BusRouteInfoEntity] = []
@@ -158,15 +159,14 @@ final class BusRouteViewController: UIViewController {
     init(
         route: BusRouteEntity,
         isGoToWork: Bool,
+        cityCode: String,
         viewModel: BusRouteViewModel
     ) {
         self.route = route
         self.isGoToWork = isGoToWork
+        self.cityCode = cityCode
         self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
-
-        routeTypeLabel.text = route.routeType
-        routeDirectionLabel.text = "\(route.startNodeName)  →  \(route.endNodeName)"
     }
 
     required init?(coder: NSCoder) {
@@ -196,6 +196,7 @@ private extension BusRouteViewController {
         bind()
         configureLocation()
         viewModel.fetchAllStations()
+        viewModel.fetchRouteSummary()
     }
 
     func configure() {
@@ -260,6 +261,14 @@ private extension BusRouteViewController {
             action: #selector(directionChanged(_:)),
             for: .valueChanged
         )
+
+        viewModel.output.route
+            .drive(onNext: { [weak self] route in
+                let terminals = [route.startNodeName, route.endNodeName].filter { !$0.isEmpty }
+                self?.routeTypeLabel.text = route.routeType
+                self?.routeDirectionLabel.text = terminals.joined(separator: "  →  ")
+            })
+            .disposed(by: disposeBag)
 
         viewModel.output.isLoading
             .drive(onNext: { [weak self] isLoading in
@@ -345,7 +354,8 @@ private extension BusRouteViewController {
         )
         let viewController = BusStationViewController(
             busStation: busStation,
-            isGoToWork: isGoToWork
+            isGoToWork: isGoToWork,
+            cityCode: cityCode
         )
         navigationController?.pushViewController(viewController, animated: true)
     }

@@ -28,17 +28,6 @@ final class BusStationDIContainer {
         DefaultBusStationRemoteDataSource(networkService: networkService)
     }()
 
-    private lazy var busArrivalRemoteDataSource: BusArrivalRemoteDataSource = {
-        DefaultBusArrivalRemoteDataSource(networkService: networkService)
-    }()
-
-    private lazy var favoriteBusLocalDataSource: FavoriteBusLocalDataSource = {
-       DefaultFavoriteBusLocalDataSource()
-    }()
-
-
-
-
     // MARK: - Repository
 
     private lazy var busCityCodeRepository: BusCityCodeRepositoryProtocol = {
@@ -51,19 +40,6 @@ final class BusStationDIContainer {
             seoul: seoulBusRemoteDataSource
         )
     }()
-
-    private lazy var busArrivalRepository: BusArrivalRepositoryProtocol = {
-        DefaultBusArrivalRepository(
-            remoteDataSource: busArrivalRemoteDataSource,
-            seoul: seoulBusRemoteDataSource
-        )
-    }()
-
-
-    private lazy var favoriteBusRepository: FavoriteBusRepositoryProtocol = {
-        DefaultFavoriteBusRepository(localDataSource: favoriteBusLocalDataSource)
-    }()
-
 
 
     // MARK: - UseCases
@@ -80,26 +56,25 @@ final class BusStationDIContainer {
         DefaultGetStationThrghBusListUseCase(repository: busStationRepository)
     }
 
-    private func makeGetBusArrivalInfoUseCase() -> GetBusArrivalInfoUseCase {
-        DefaultGetBusArrivalInfoUseCase(repository: busArrivalRepository)
-    }
-
     private func makeToggleFavoriteBusUseCase() -> ToggleFavoriteBusUseCase {
-        DefaultToggleFavoriteBusUseCase(repo: favoriteBusRepository)
+        DefaultToggleFavoriteBusUseCase(repo: AppDependencies.favoriteBuses)
     }
 
     private func makeObserveFavoriteBusIdSetUseCase() -> ObserveFavoriteBusIdSetUseCase {
-        DefaultObserveFavoriteBusIdSetUseCase(repo: favoriteBusRepository)
+        DefaultObserveFavoriteBusIdSetUseCase(repo: AppDependencies.favoriteBuses)
     }
 
 
     // MARK: - ViewModel
 
-    func makeViewModel(isGoToWork: Bool) -> BusStationViewModel {
+    func makeViewModel(isGoToWork: Bool, cityCode: String? = nil) -> BusStationViewModel {
         BusStationViewModel(
             isGoToWork: isGoToWork,
-            loadSaveCityCodeUseCase: makeLoadSaveCityCodeUseCase(), getNearbyStationListUseCase: makeGetNearbyStationUseCase(),
-            getStationThrghBusListUseCase: makeGetStationThrghBusUseCase(), getBusArrivalInfoUseCase: makeGetBusArrivalInfoUseCase(),
+            cityCode: cityCode ?? String(makeLoadSaveCityCodeUseCase().load() ?? 0),
+            getNearbyStationListUseCase: makeGetNearbyStationUseCase(),
+            searchStationByNameUseCase: DefaultSearchStationByNameUseCase(repository: busStationRepository),
+            getStationThrghBusListUseCase: makeGetStationThrghBusUseCase(),
+            getBusArrivalInfoUseCase: AppDependencies.stationArrivals,
             toggleFavoriteBusUseCase: makeToggleFavoriteBusUseCase(),
             observeFavoriteBusIdSetUseCase: makeObserveFavoriteBusIdSetUseCase(),
             )

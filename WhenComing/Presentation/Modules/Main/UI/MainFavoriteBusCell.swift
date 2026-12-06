@@ -69,8 +69,6 @@ final class MainFavoriteBusCell: UITableViewCell {
     }
 
     private func setupView() {
-        selectionStyle = .none
-
         contentView.addSubview(busLabel)
         contentView.addSubview(arrivalLabel)
 

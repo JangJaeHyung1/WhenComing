@@ -24,6 +24,23 @@ final class DefaultBusArrivalRemoteDataSource: BusArrivalRemoteDataSource {
     }
     
     func getArrivalInfoList(cityCode: String, nodeId: String) async throws -> [BusStationArrivalInfoDTO] {
-        try await networkService.request(.getArrivalInfoList(cityCode: cityCode, nodeId: nodeId), type: BusStationArrivalInfoListResponseDTO.self).response.body.items
+        var arrivals: [BusStationArrivalInfoDTO] = []
+        var pageNo = 1
+
+        while true {
+            let response = try await networkService.request(
+                .getArrivalInfoList(pageNo: pageNo, cityCode: cityCode, nodeId: nodeId),
+                type: BusStationArrivalInfoListResponseDTO.self
+            ).response
+            guard response.header.resultCode == "00" else {
+                throw APIError.requestFailed(response.header.resultMsg)
+            }
+            let page = response.body
+            arrivals.append(contentsOf: page.items)
+
+            guard !page.items.isEmpty, page.numOfRows > 0,
+                  pageNo * page.numOfRows < page.totalCount else { return arrivals }
+            pageNo += 1
+        }
     }
 }

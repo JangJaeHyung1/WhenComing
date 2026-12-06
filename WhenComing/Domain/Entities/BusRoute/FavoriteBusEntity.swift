@@ -23,4 +23,15 @@ struct FavoriteBusEntity: Codable {
     // 추후에 정렬용으로 쓸수도 있음
     let latitude: Double
     let longitude: Double
+    let stationNumber: String?
+
+    var station: BusStationEntity {
+        BusStationEntity(
+            id: stationId,
+            name: stationName,
+            latitude: latitude,
+            longitude: longitude,
+            stationNumber: stationNumber
+        )
+    }
 }

@@ -13,13 +13,16 @@ import RxCocoa
 
 struct MainFavoriteBusRow {
     let favorite: FavoriteBusEntity
-    let arrival: SpecificBusArrivalEntity?
+    let arrivalTime: Int?
+    let remainingStops: Int?
+    let receivedAt: Date?
     let isLoading: Bool
 }
 
 struct MainFavoriteBusSection {
-    let stationId: String
-    let stationName: String
+    let station: BusStationEntity
+    let cityCode: String
+    let isGoToWork: Bool
     let distance: CLLocationDistance?
     let rows: [MainFavoriteBusRow]
 }
@@ -33,9 +36,27 @@ extension Array where Element == MainFavoriteBusSection {
 }
 
 final class MainViewModel {
-    private struct CachedArrival {
-        let arrival: SpecificBusArrivalEntity
-        let receivedAt: Date
+    private struct StationKey: Hashable {
+        let cityCode: String
+        let stationId: String
+    }
+
+    private enum ArrivalRequest: Hashable {
+        case station(cityCode: String, nodeId: String)
+        case seoulRoute(stationId: String, routeId: String)
+
+        init(favorite: FavoriteBusEntity) {
+            if favorite.cityCode == String(BusCityCodeEntity.seoul.code) {
+                if let stationNumber = favorite.stationNumber, !stationNumber.isEmpty {
+                    self = .station(cityCode: favorite.cityCode, nodeId: stationNumber)
+                } else {
+                    // Older Seoul favorites were saved with the internal station ID only.
+                    self = .seoulRoute(stationId: favorite.stationId, routeId: favorite.routeId)
+                }
+            } else {
+                self = .station(cityCode: favorite.cityCode, nodeId: favorite.stationId)
+            }
+        }
     }
 
     struct Input {
@@ -60,19 +81,22 @@ final class MainViewModel {
     private let sectionsRelay = BehaviorRelay<[MainFavoriteBusSection]>(value: [])
     private let countdownTick = PublishRelay<Void>()
     private let errorRelay = PublishRelay<Error>()
-    private var cachedArrivals: [String: CachedArrival] = [:]
+    private var cachedArrivals: [ArrivalRequest: BusStationArrivalSnapshot] = [:]
     private var fetchTask: Task<Void, Never>?
 
     private let observeFavoriteBusListUseCase: ObserveFavoriteBusListUseCase
+    private let getBusArrivalInfoUseCase: GetBusArrivalInfoUseCase
     private let getSpecificBusArrivalUseCase: GetSpecificBusArrivalUseCase
     private let toggleFavoriteBusUseCase: ToggleFavoriteBusUseCase
 
     init(
         observeFavoriteBusListUseCase: ObserveFavoriteBusListUseCase,
+        getBusArrivalInfoUseCase: GetBusArrivalInfoUseCase,
         getSpecificBusArrivalUseCase: GetSpecificBusArrivalUseCase,
         toggleFavoriteBusUseCase: ToggleFavoriteBusUseCase
     ) {
         self.observeFavoriteBusListUseCase = observeFavoriteBusListUseCase
+        self.getBusArrivalInfoUseCase = getBusArrivalInfoUseCase
         self.getSpecificBusArrivalUseCase = getSpecificBusArrivalUseCase
         self.toggleFavoriteBusUseCase = toggleFavoriteBusUseCase
 
@@ -98,8 +122,8 @@ final class MainViewModel {
             .combineLatest(favorites, input.isGoToWork.distinctUntilChanged())
             .subscribe(onNext: { [weak self] favorites, isGoToWork in
                 guard let self else { return }
-                let favoriteIds = Set(favorites.map(\.id))
-                self.cachedArrivals = self.cachedArrivals.filter { favoriteIds.contains($0.key) }
+                let requests = Set(favorites.map(ArrivalRequest.init(favorite:)))
+                self.cachedArrivals = self.cachedArrivals.filter { requests.contains($0.key) }
                 let filtered = favorites.filter { $0.isGoToWork == isGoToWork }
                 self.fetchRows(favorites: filtered)
             })
@@ -107,7 +131,8 @@ final class MainViewModel {
 
         input.refreshTrigger
             .subscribe(onNext: { [weak self] in
-                self?.observeFavoriteBusListUseCase.reload()
+                guard let self else { return }
+                self.fetchRows(favorites: self.visibleFavoritesRelay.value.favorites, forceRefresh: true)
             })
             .disposed(by: disposeBag)
 
@@ -117,11 +142,14 @@ final class MainViewModel {
                 guard let self else { return [] }
                 let now = Date()
                 let rows = visible.favorites.map { favorite in
-                    let cached = self.cachedArrivals[favorite.id]
+                    let snapshot = self.cachedArrivals[ArrivalRequest(favorite: favorite)]
+                    let arrival = snapshot?.arrival(for: favorite.routeId, at: now)
                     return MainFavoriteBusRow(
                         favorite: favorite,
-                        arrival: cached.map { self.adjustedArrival($0, now: now) },
-                        isLoading: visible.isLoading && cached == nil
+                        arrivalTime: arrival?.seconds,
+                        remainingStops: arrival?.remainingStops,
+                        receivedAt: snapshot?.receivedAt,
+                        isLoading: visible.isLoading && snapshot == nil
                     )
                 }
                 return self.makeSections(
@@ -133,47 +161,55 @@ final class MainViewModel {
             .disposed(by: disposeBag)
     }
 
-    private func fetchRows(favorites: [FavoriteBusEntity]) {
+    private func fetchRows(favorites: [FavoriteBusEntity], forceRefresh: Bool = false) {
         fetchTask?.cancel()
         fetchTask = nil
         visibleFavoritesRelay.accept((favorites, !favorites.isEmpty))
         guard !favorites.isEmpty else { return }
 
-        fetchTask = Task { @MainActor [weak self, getSpecificBusArrivalUseCase] in
-            let updates = await withTaskGroup(of: (String, CachedArrival?)?.self) { group in
-                for favorite in favorites {
+        let requests = Set(favorites.map(ArrivalRequest.init(favorite:)))
+        fetchTask = Task { @MainActor [weak self, getBusArrivalInfoUseCase, getSpecificBusArrivalUseCase] in
+            await withTaskGroup(of: (ArrivalRequest, BusStationArrivalSnapshot)?.self) { group in
+                for request in requests {
                     _ = group.addTaskUnlessCancelled {
                         do {
-                            let arrival = try await getSpecificBusArrivalUseCase.executeOne(
-                                pageNo: 1,
-                                cityCode: favorite.cityCode,
-                                stationId: favorite.stationId,
-                                routeId: favorite.routeId
-                            )
-                            let cached = arrival.map { CachedArrival(arrival: $0, receivedAt: Date()) }
-                            return (favorite.id, cached)
+                            let snapshot: BusStationArrivalSnapshot
+                            switch request {
+                            case let .station(cityCode, nodeId):
+                                snapshot = try await getBusArrivalInfoUseCase.execute(
+                                    cityCode: cityCode, nodeId: nodeId, forceRefresh: forceRefresh
+                                )
+                            case let .seoulRoute(stationId, routeId):
+                                let arrival = try await getSpecificBusArrivalUseCase.executeOne(
+                                    pageNo: 1,
+                                    cityCode: String(BusCityCodeEntity.seoul.code),
+                                    stationId: stationId,
+                                    routeId: routeId
+                                )
+                                let byRoute: [String: BusArrivalEstimate]
+                                if let arrival {
+                                    byRoute = [routeId: BusArrivalEstimate(seconds: arrival.arrivalTime, remainingStops: arrival.arrivalAtStationCount)]
+                                } else {
+                                    byRoute = [:]
+                                }
+                                snapshot = BusStationArrivalSnapshot(receivedAt: Date(), byRoute: byRoute)
+                            }
+                            return (request, snapshot)
                         } catch {
                             return nil
                         }
                     }
                 }
 
-                var result: [(String, CachedArrival?)] = []
                 for await update in group {
-                    if let update {
-                        result.append(update)
-                    }
+                    guard let self, !Task.isCancelled, let (request, snapshot) = update else { continue }
+                    self.cachedArrivals[request] = snapshot
+                    self.advanceArrivalCountdown()
                 }
-                return result
             }
 
             guard let self, !Task.isCancelled else { return }
-            let visibleFavorites = self.visibleFavoritesRelay.value.favorites
-            let visibleIds = Set(visibleFavorites.map(\.id))
-            for (favoriteId, arrival) in updates where visibleIds.contains(favoriteId) {
-                self.cachedArrivals[favoriteId] = arrival
-            }
-            self.visibleFavoritesRelay.accept((visibleFavorites, false))
+            self.visibleFavoritesRelay.accept((self.visibleFavoritesRelay.value.favorites, false))
         }
     }
 
@@ -181,25 +217,26 @@ final class MainViewModel {
         rows: [MainFavoriteBusRow],
         currentLocation: CLLocation?
     ) -> [MainFavoriteBusSection] {
-        Dictionary(grouping: rows, by: { $0.favorite.stationId })
-            .map { stationId, rows in
-                let first = rows[0].favorite
+        Dictionary(grouping: rows) { StationKey(cityCode: $0.favorite.cityCode, stationId: $0.favorite.stationId) }
+            .values.map { rows in
+                let first = rows.first(where: { $0.favorite.stationNumber != nil })?.favorite ?? rows[0].favorite
                 let stationLocation = CLLocation(
                     latitude: first.latitude,
                     longitude: first.longitude
                 )
                 let distance = currentLocation?.distance(from: stationLocation)
                 let sortedRows = rows.sorted {
-                    let leftTime = $0.arrival?.arrivalTime ?? Int.max
-                    let rightTime = $1.arrival?.arrivalTime ?? Int.max
+                    let leftTime = $0.arrivalTime ?? Int.max
+                    let rightTime = $1.arrivalTime ?? Int.max
                     return leftTime == rightTime
                         ? $0.favorite.routeNo < $1.favorite.routeNo
                         : leftTime < rightTime
                 }
 
                 return MainFavoriteBusSection(
-                    stationId: stationId,
-                    stationName: first.stationName,
+                    station: first.station,
+                    cityCode: first.cityCode,
+                    isGoToWork: first.isGoToWork,
                     distance: distance,
                     rows: sortedRows
                 )
@@ -207,23 +244,9 @@ final class MainViewModel {
             .sorted {
                 let leftDistance = $0.distance ?? Double.greatestFiniteMagnitude
                 let rightDistance = $1.distance ?? Double.greatestFiniteMagnitude
-                return leftDistance == rightDistance
-                    ? $0.stationName < $1.stationName
-                    : leftDistance < rightDistance
+                return (leftDistance, $0.station.name, $0.cityCode, $0.station.id)
+                    < (rightDistance, $1.station.name, $1.cityCode, $1.station.id)
             }
-    }
-
-    private func adjustedArrival(_ cached: CachedArrival, now: Date) -> SpecificBusArrivalEntity {
-        let arrival = cached.arrival
-        let elapsedSeconds = Int(max(0, now.timeIntervalSince(cached.receivedAt)))
-        return SpecificBusArrivalEntity(
-            nodeId: arrival.nodeId,
-            nodeName: arrival.nodeName,
-            routeId: arrival.routeId,
-            routeNo: arrival.routeNo,
-            arrivalTime: max(0, arrival.arrivalTime - elapsedSeconds),
-            arrivalAtStationCount: arrival.arrivalAtStationCount
-        )
     }
 
     func advanceArrivalCountdown() {
@@ -235,7 +258,6 @@ final class MainViewModel {
     }
 
     func removeFavorite(_ favorite: FavoriteBusEntity) {
-        cachedArrivals[favorite.id] = nil
         let visible = visibleFavoritesRelay.value
         visibleFavoritesRelay.accept((visible.favorites.filter { $0.id != favorite.id }, visible.isLoading))
         toggleFavoriteBusUseCase.execute(item: favorite)

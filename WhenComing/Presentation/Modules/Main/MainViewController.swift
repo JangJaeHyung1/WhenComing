@@ -25,9 +25,6 @@ class MainViewController: UIViewController {
         return view
     }()
     
-    // 최근 업데이트된 시간
-    var lastUpdateTimeText = ""
-    
     private let bottomGuideLbl: UILabel = {
         let lbl = UILabel()
         lbl.translatesAutoresizingMaskIntoConstraints = false
@@ -119,18 +116,16 @@ extension MainViewController {
         let targetIndex = isCommuteTime ? 0 : 1
         segmentControlView.select(index: targetIndex, animated: false)
         vm.input.isGoToWork.accept(targetIndex == 0)
-        setBottomGuideLbl()
-    }
-    
-    private func setBottomGuideLbl() {
-        bottomGuideLbl.text = lastUpdateTimeText
     }
 
-    private func updateLastUpdateTime() {
+    private func updateLastUpdateTime(_ receivedAt: Date?) {
+        guard let receivedAt else {
+            bottomGuideLbl.text = nil
+            return
+        }
         let formatter = DateFormatter()
         formatter.dateFormat = "HH시 mm분"
-        lastUpdateTimeText = "최근 업데이트 \(formatter.string(from: Date()))"
-        setBottomGuideLbl()
+        bottomGuideLbl.text = "최근 업데이트 \(formatter.string(from: receivedAt))"
     }
     
     private func bind() {
@@ -152,11 +147,16 @@ extension MainViewController {
             })
             .disposed(by: disposeBag)
 
+        vm.output.sections
+            .map { sections in sections.flatMap(\.rows).compactMap(\.receivedAt).max() }
+            .distinctUntilChanged()
+            .drive(onNext: { [weak self] receivedAt in self?.updateLastUpdateTime(receivedAt) })
+            .disposed(by: disposeBag)
+
         vm.output.isLoading
             .drive(onNext: { [weak self] isLoading in
                 if !isLoading {
                     self?.refreshControl.endRefreshing()
-                    self?.updateLastUpdateTime()
                 }
             })
             .disposed(by: disposeBag)
@@ -202,7 +202,6 @@ extension MainViewController {
     }
     
     @objc private func segmentChanged(_ sender: SegmentControlView) {
-        setBottomGuideLbl()
         switch sender.selectedIndex {
         case 0:
             vm.input.isGoToWork.accept(true)
@@ -312,21 +311,59 @@ extension MainViewController: UITableViewDelegate, UITableViewDataSource {
         cell.configure(
             busNumber: row.favorite.routeNo,
             busType: row.favorite.routeType,
-            arrivalTime: row.arrival?.arrivalTime,
-            stationCount: row.arrival?.arrivalAtStationCount,
+            arrivalTime: row.arrivalTime,
+            stationCount: row.remainingStops,
             isLoading: row.isLoading
         )
     }
     
-    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         guard section < sections.count else { return nil }
-        return sections[section].stationName
+        let stationSection = sections[section]
+        let header = UIView()
+        header.backgroundColor = .systemBackground
+
+        let button = UIButton(type: .system)
+        button.setTitle(stationSection.station.name, for: .normal)
+        button.setTitleColor(.secondaryLabel, for: .normal)
+        button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.contentHorizontalAlignment = .leading
+        button.accessibilityTraits.insert(.header)
+        button.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.navigationItem.backButtonDisplayMode = .minimal
+            let detail = BusStationViewController(
+                busStation: stationSection.station,
+                isGoToWork: stationSection.isGoToWork,
+                cityCode: stationSection.cityCode
+            )
+            self.navigationController?.pushViewController(detail, animated: true)
+        }, for: .touchUpInside)
+
+        header.addSubview(button)
+        button.snp.makeConstraints { make in
+            make.top.bottom.equalToSuperview()
+            make.leading.trailing.equalToSuperview().inset(16)
+        }
+        return header
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        section < sections.count ? 44 : .leastNormalMagnitude
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
         if indexPath.section == sections.count {
             presentSearchViewController()
+            return
         }
+
+        let favorite = sections[indexPath.section].rows[indexPath.row].favorite
+        navigationItem.backButtonDisplayMode = .minimal
+        let detail = BusRouteDIContainer().makeViewController(favorite: favorite)
+        navigationController?.pushViewController(detail, animated: true)
     }
 
     func tableView(
